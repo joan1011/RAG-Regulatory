@@ -1,0 +1,121 @@
+project:
+  name: "FinReg RAG"
+  version: "1.0.0"
+  description: "Domain-specific RAG for fintech regulatory documents (BaFIN, Basel III, PSD2, KfW)"
+
+# ── LLM ──────────────────────────────────────────────────────────────────────
+llm:
+  provider: "anthropic"           # "anthropic" | "openai"
+  model: "claude-sonnet-4-6"     # fallback: "gpt-4o"
+  temperature: 0.0                # Deterministic for regulatory accuracy
+  max_tokens: 2048
+  request_timeout: 60
+
+# ── Embeddings ────────────────────────────────────────────────────────────────
+embeddings:
+  model: "BAAI/bge-large-en-v1.5"       # 1024-dim; MTEB top performer for legal/domain text
+  fallback_model: "all-MiniLM-L6-v2"    # 384-dim; faster, lower quality
+  batch_size: 64
+  device: "cpu"                          # "cuda" if GPU available
+  normalize: true                        # L2 normalize for cosine similarity
+
+# ── Chunking ─────────────────────────────────────────────────────────────────
+chunking:
+  tokenizer: "cl100k_base"     # tiktoken tokenizer (same as GPT-4/Claude)
+  min_chunk_tokens: 50
+  strategies_by_doc_type:
+    pdf_regulatory:             # BIS, BaFIN, EBA regulatory PDFs
+      strategy: "semantic_section"
+      chunk_size: 700
+      overlap: 100
+    html_legal:                 # PSD2 EUR-Lex HTML pages
+      strategy: "html_aware"
+      chunk_size: 600
+      overlap: 80
+    financial_report:           # KfW annual / financial reports
+      strategy: "recursive"
+      chunk_size: 800
+      overlap: 100
+
+# ── Retrieval ─────────────────────────────────────────────────────────────────
+retrieval:
+  top_k_vector: 20              # Initial vector retrieval pool
+  top_k_bm25: 20               # Initial BM25 retrieval pool
+  top_k_after_fusion: 20       # After RRF fusion, before re-ranking
+  top_k_rerank: 5              # Final chunks passed to LLM after re-ranking
+  hybrid_fusion: "rrf"         # "rrf" | "weighted"
+  rrf_k: 60                    # RRF constant (literature-validated)
+  bm25_weight: 0.4             # Only used when fusion = "weighted"
+  vector_weight: 0.6
+
+# ── Re-ranker ─────────────────────────────────────────────────────────────────
+reranker:
+  model: "cross-encoder/ms-marco-MiniLM-L-6-v2"
+  max_length: 512
+  batch_size: 16
+  enabled: true
+
+# ── ChromaDB ─────────────────────────────────────────────────────────────────
+chromadb:
+  persist_directory: "./data/chroma_db"
+  collection_name: "finreg_documents"
+  distance_function: "cosine"
+  # Server mode (for production / Docker):
+  # host: "localhost"
+  # port: 8001
+
+# ── BM25 ─────────────────────────────────────────────────────────────────────
+bm25:
+  index_path: "./data/bm25_index/index.pkl"
+  # Words that appear in nearly every regulatory document — excluded from BM25 scoring
+  extra_stopwords:
+    - "shall"
+    - "may"
+    - "pursuant"
+    - "thereof"
+    - "herein"
+    - "hereof"
+    - "whereas"
+    - "notwithstanding"
+    - "accordance"
+    - "article"
+    - "paragraph"
+    - "subparagraph"
+    - "section"
+    - "annex"
+    - "directive"
+    - "regulation"
+
+# ── Citation Enforcement ──────────────────────────────────────────────────────
+citation:
+  min_sources_required: 1
+  min_rerank_score: -5.0        # Cross-encoder score threshold (log-scale)
+  semantic_check_enabled: true  # Stage 2 LLM-as-judge grounding check
+  decline_message: >
+    I cannot answer this question reliably. The retrieved documents do not
+    contain sufficient evidence to support a grounded answer. Please rephrase
+    your question or consult the primary source documents directly.
+
+# ── Prompts ───────────────────────────────────────────────────────────────────
+prompts:
+  version_file: "./config/prompts/active_version.yaml"
+  base_path: "./config/prompts"
+
+# ── API ───────────────────────────────────────────────────────────────────────
+api:
+  host: "0.0.0.0"
+  port: 8000
+  reload: false
+  workers: 1
+  log_level: "info"
+  cors_origins:
+    - "http://localhost:3000"
+    - "http://localhost:8080"
+
+# ── Logging ───────────────────────────────────────────────────────────────────
+logging:
+  level: "INFO"
+  format: "json"
+  file: "./logs/app.log"
+  rotation: "10 MB"
+  retention: "7 days"

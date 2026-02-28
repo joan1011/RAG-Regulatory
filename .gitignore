@@ -1,0 +1,53 @@
+# Environment
+.env
+*.env
+
+# Data (large binary files — store separately or via DVC)
+data/raw/
+data/processed/
+data/chroma_db/
+data/bm25_index/
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+ENV/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Test / coverage
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Evaluation outputs (these are generated, not source)
+evaluation_results.json
+evaluation_report.md

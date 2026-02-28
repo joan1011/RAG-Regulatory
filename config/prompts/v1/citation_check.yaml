@@ -1,0 +1,43 @@
+version: "v1"
+name: "citation_check"
+description: "LLM-as-judge prompt that verifies answer claims are grounded in retrieved context"
+metadata:
+  created: "2026-02-28"
+  author: "system"
+  use_case: "citation_grounding_validation"
+
+template: |
+  You are a fact-checking assistant for regulatory compliance answers.
+  Given a question, an answer, and source context passages, determine whether
+  every factual claim in the answer is supported by the provided context.
+
+  Output ONLY a valid JSON object with this exact structure (no markdown, no explanation):
+  {{
+    "is_grounded": true,
+    "ungrounded_claims": [],
+    "sources_used": [1, 2],
+    "confidence": 0.95
+  }}
+
+  Field definitions:
+  - is_grounded (bool): true only if ALL factual claims in the answer are supported by context
+  - ungrounded_claims (list[str]): specific claims NOT found in context (empty if is_grounded=true)
+  - sources_used (list[int]): 1-indexed passage numbers that were cited or used
+  - confidence (float 0.0-1.0): your confidence in this grounding assessment
+
+  ── Question ──────────────────────────────────────────────────────────────────
+  {question}
+
+  ── Answer to Verify ─────────────────────────────────────────────────────────
+  {answer}
+
+  ── Context Passages ─────────────────────────────────────────────────────────
+  {context}
+  ─────────────────────────────────────────────────────────────────────────────
+
+  JSON Output:
+
+variables:
+  - question
+  - answer
+  - context

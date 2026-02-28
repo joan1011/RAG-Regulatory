@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install linting tools
+        run: pip install ruff black mypy
+      - name: Ruff check
+        run: ruff check src/ evaluation/ tests/
+      - name: Black format check
+        run: black --check src/ evaluation/ tests/
+
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest pytest-cov
+      - name: Run unit tests
+        run: pytest tests/unit/ -v --cov=src --cov-report=xml --cov-report=term-missing
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          file: coverage.xml
+        continue-on-error: true
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    if: github.event_name == 'push'
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Download ChromaDB snapshot
+        run: |
+          # Download pre-built ChromaDB from GitHub Releases (avoids 30-90 min re-ingestion)
+          echo "Downloading ChromaDB snapshot..."
+          # gh release download latest --pattern "chroma_db.tar.gz"
+          # tar -xzf chroma_db.tar.gz -C data/
+          echo "Snapshot download placeholder (configure after first ingestion)"
+      - name: Run integration tests
+        run: pytest tests/integration/ -v -m "not slow"

@@ -1,0 +1,93 @@
+name: RAGAS Quality Gate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "config/prompts/**"
+      - "config/settings.yaml"
+
+jobs:
+  ragas-evaluation:
+    name: RAGAS Evaluation Gate
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download ChromaDB snapshot
+        run: |
+          echo "Downloading pre-built ChromaDB from GitHub Releases..."
+          # gh release download latest --pattern "chroma_db.tar.gz" --dir .
+          # tar -xzf chroma_db.tar.gz
+          # This avoids re-ingesting 2GB of PDFs on every CI run (~30-90 min → <2 min)
+          echo "Configure: upload chroma_db.tar.gz as a GitHub Release artifact after first ingestion"
+        # To set up: after first ingestion, run:
+        #   tar -czf chroma_db.tar.gz data/chroma_db data/bm25_index
+        #   gh release create v1.0.0-data chroma_db.tar.gz
+
+      - name: Run RAGAS evaluation (CI subset — 50 questions)
+        run: |
+          python -m evaluation.ragas_evaluator \
+            --dataset evaluation/golden_dataset/golden_qa_v1.json \
+            --output evaluation_results.json \
+            --limit 50
+
+      - name: Check quality thresholds (CI gate)
+        run: |
+          python -m evaluation.metrics_reporter \
+            --results evaluation_results.json \
+            --thresholds evaluation/thresholds.yaml \
+            --fail-on-regression
+        # Exits 1 and blocks merge if any metric is below threshold
+
+      - name: Upload evaluation report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ragas-evaluation-report-${{ github.sha }}
+          path: evaluation_results.json
+          retention-days: 30
+
+  # Weekly full evaluation (scheduled)
+  ragas-full-evaluation:
+    name: Full RAGAS Evaluation (Weekly)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule'
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run full RAGAS evaluation (200 questions)
+        run: |
+          python -m evaluation.ragas_evaluator \
+            --dataset evaluation/golden_dataset/golden_qa_v1.json \
+            --output evaluation_results_full.json
+      - name: Report full results
+        run: |
+          python -m evaluation.metrics_reporter \
+            --results evaluation_results_full.json \
+            --thresholds evaluation/thresholds.yaml
+      - name: Upload full report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ragas-full-report-${{ github.run_id }}
+          path: evaluation_results_full.json

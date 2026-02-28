@@ -1,0 +1,34 @@
+# Minimum acceptable RAGAS scores for CI gate.
+# The CI build fails (exit code 1) if any overall metric drops below these thresholds.
+# Adjust after establishing a baseline on your actual corpus.
+
+overall:
+  faithfulness: 0.85         # All claims in the answer are supported by context
+  answer_relevancy: 0.80     # Answer actually addresses the question
+  context_precision: 0.70    # Relevant chunks ranked above irrelevant ones
+  context_recall: 0.75       # All relevant passages were retrieved
+  answer_correctness: 0.75   # Answer matches ground truth
+
+# Per-regulation thresholds — stricter for compliance-critical domains
+per_regulation:
+  "Basel III":
+    faithfulness: 0.85
+    answer_relevancy: 0.80
+  "DORA":
+    faithfulness: 0.90        # Highest bar: DORA non-compliance has legal consequences
+    answer_relevancy: 0.82
+  "BDAI/AI Governance":
+    faithfulness: 0.88
+    answer_relevancy: 0.80
+  "PSD2":
+    faithfulness: 0.85
+    answer_relevancy: 0.78
+  "Annual Report":
+    faithfulness: 0.80        # Financial reports have more numerical variability
+    answer_relevancy: 0.75
+
+# Regression guard: alert if any metric drops by more than this delta from baseline
+regression_delta: 0.05
+
+# CI subset size: use this many questions for fast CI (full 200 on weekly scheduled run)
+ci_subset_size: 50

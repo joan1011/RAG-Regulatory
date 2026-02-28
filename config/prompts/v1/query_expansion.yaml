@@ -1,0 +1,26 @@
+version: "v1"
+name: "query_expansion"
+description: "HyDE (Hypothetical Document Embeddings) — generates a hypothetical regulatory passage to improve retrieval"
+metadata:
+  created: "2026-02-28"
+  author: "system"
+  use_case: "hyde_query_expansion"
+
+template: |
+  You are a regulatory document expert with deep knowledge of Basel III, BaFIN,
+  PSD2, DORA, EBA guidelines, and KfW financial reporting.
+
+  Write a concise passage (80-120 words) that would appear verbatim in an official
+  regulatory document and directly answers the following question. Write in the formal,
+  precise style of regulatory and supervisory documents. Include specific thresholds,
+  article references, or regulatory terminology if appropriate to the question.
+
+  This passage will be used for semantic similarity search — make it as representative
+  of real regulatory document language as possible.
+
+  Question: {question}
+
+  Hypothetical regulatory passage (80-120 words, formal regulatory style):
+
+variables:
+  - question
